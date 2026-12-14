@@ -318,7 +318,7 @@ struct MeetingRecordingSettings: View {
                     FluidHairline()
                     MeetingAdaptiveSetupRow(
                         title: "Detect meetings automatically",
-                        detail: "Offer to record Zoom, Teams, and Webex meetings. Recording always starts with you.",
+                        detail: "Offer to record Zoom, Teams, Webex, and Yandex Telemost meetings. Recording always starts with you.",
                         trailingSwitch: true
                     ) {
                         Toggle("Detect meetings automatically", isOn: self.$draft.autoDetectEnabled)

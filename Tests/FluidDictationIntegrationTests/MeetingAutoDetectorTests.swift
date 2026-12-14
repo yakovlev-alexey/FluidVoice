@@ -257,6 +257,7 @@ final class MeetingAutoDetectorTests: XCTestCase {
             ("us.zoom.xos", "/Applications/zoom.us.app"),
             ("com.cisco.webexmeetingsapp", "/Applications/Webex.app"),
             ("Cisco-Systems.Spark", "/Applications/Webex New.app"),
+            ("ru.yandex.desktop.telemost", "/Applications/Yandex.Telemost.app"),
         ]
         for (bundle, root) in apps {
             let result = MeetingAudioProcessResolver.activeOwnerInputByPID(snapshot: .init(
@@ -331,6 +332,37 @@ final class MeetingAutoDetectorTests: XCTestCase {
             queryState: .valid
         ))
         XCTAssertEqual(result, [:])
+    }
+
+    func testTelemostPromptsOnceWhenQtHelperStartsUsingMicrophone() async throws {
+        let h = DetectorHarness()
+        let bundle = "ru.yandex.desktop.telemost"
+        let root = "/Applications/Yandex.Telemost.app"
+        h.detector.handleWorkspaceEvent(.init(kind: .activated, bundleIdentifier: bundle, processID: 5), at: h.clock.now())
+        h.detector.handleWindowSnapshot([.init(processID: 5, windowID: 9, title: nil, layer: 0)], at: h.clock.now())
+        h.audioProcessActivity.snapshotOverride = .init(
+            processes: [.init(
+                processID: 55,
+                bundleIdentifier: "org.qt-project.Qt.QtWebEngineProcess",
+                executablePath: root + "/Contents/MacOS/QtWebEngineProcess.app/Contents/MacOS/QtWebEngineProcess",
+                isInputRunning: false,
+                isOutputRunning: true
+            )],
+            owners: [.init(processID: 5, bundleIdentifier: bundle, bundlePath: root)],
+            queryState: .valid
+        )
+        await h.detector.pollAudioProcessActivity(at: h.clock.now())
+        XCTAssertTrue(h.prompts.isEmpty)
+
+        h.audioProcessActivity.snapshotOverride?.processes[0].isInputRunning = true
+        await h.detector.pollAudioProcessActivity(at: h.clock.now())
+        await h.detector.pollAudioProcessActivity(at: h.clock.now())
+        XCTAssertEqual(h.prompts.count, 1)
+        let prompt = try XCTUnwrap(h.prompts.first)
+        XCTAssertEqual(prompt.bundleIdentifier, bundle)
+        XCTAssertEqual(prompt.pid, 5)
+        XCTAssertEqual(prompt.cta, .record)
+        XCTAssertTrue(h.detector.canStart(episodeID: prompt.episodeID))
     }
 
     func testGenericOutputOnlyHelperDoesNotCreateNewPrompt() async {
@@ -2039,11 +2071,12 @@ final class MeetingAutoDetectorTests: XCTestCase {
             App(bundle: "com.microsoft.teams2", name: "Microsoft Teams"),
             App(bundle: "us.zoom.xos", name: "zoom.us"),
             App(bundle: "com.apple.FaceTime", name: "FaceTime"),
+            App(bundle: "ru.yandex.desktop.telemost", name: "Yandex Telemost"),
         ]
         let sections = MeetingAppRegistry.pickerSections(apps, bundleIdentifier: \.bundle, name: \.name, isBackgroundItem: \.background)
         XCTAssertEqual(
             sections.usual.map(\.name),
-            ["Google Chrome", "Safari", "zoom.us", "Microsoft Teams", "Google Meet", "FaceTime", "Slack"]
+            ["Google Chrome", "Safari", "zoom.us", "Microsoft Teams", "Yandex Telemost", "Google Meet", "FaceTime", "Slack"]
         )
         XCTAssertEqual(sections.others.map(\.name), ["Finder", "Music", "AirPlayUIAgent", "Control Center"])
         XCTAssertEqual(sections.usual.count + sections.others.count, apps.count, "nothing is dropped from the list")

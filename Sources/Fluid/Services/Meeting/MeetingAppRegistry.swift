@@ -19,6 +19,7 @@ nonisolated enum MeetingAppRegistry {
         "com.microsoft.teams",
         "com.cisco.webexmeetingsapp",
         "Cisco-Systems.Spark",
+        "ru.yandex.desktop.telemost",
     ]
 
     /// Bundle identifiers for browsers eligible for Tier 2 URL reading. Google Meet's "app" is a
@@ -90,6 +91,7 @@ nonisolated enum MeetingAppRegistry {
         "com.microsoft.teams",
         "com.cisco.webexmeetingsapp",
         "Cisco-Systems.Spark",
+        "ru.yandex.desktop.telemost",
     ]
 
     private static let pickerBrowserOrder: [String] = [
